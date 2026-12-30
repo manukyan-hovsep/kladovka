@@ -1,0 +1,54 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$code": {
+        ".read": "$code.length == 5",
+        ".write": "$code.matches(/^[A-Z0-9]{5}$/) && ((!data.exists() && newData.child('state/RoundNumber').val() === 0) || (data.exists() && !newData.exists() && data.child('created').val() < now - 86400000))",
+        ".validate": "newData.hasChildren(['v', 'created', 'players', 'state'])",
+        "v": { ".validate": "newData.val() === 1" },
+        "created": { ".validate": "data.exists() ? newData.val() === data.val() : newData.val() === now" },
+        "players": {
+          "$p": {
+            ".write": "!data.exists() && $p === 'p2' && data.parent().parent().child('state').exists()",
+            ".validate": "($p === 'p1' || $p === 'p2') && newData.hasChildren(['id', 'fighter'])",
+            "id": { ".validate": "newData.isString() && newData.val().length === 12" },
+            "fighter": { ".validate": "newData.isString() && newData.val().length < 24" },
+            "$other": { ".validate": false }
+          }
+        },
+        "seen": { "$p": { ".write": "$p.matches(/^p[12]$/) && data.parent().parent().child('players').child($p).exists()", ".validate": "newData.val() === now" } },
+        "rematch": { "$p": { ".write": "$p.matches(/^p[12]$/) && data.parent().parent().child('state/Phase').val() === 'finished'", ".validate": "newData.val() === true" } },
+        "left": { "$p": { ".write": "$p.matches(/^p[12]$/) && data.parent().parent().child('state').exists()", ".validate": "newData.val() === true" } },
+        "next": { ".write": "!data.exists() && data.parent().child('rematch/p1').val() === true && data.parent().child('rematch/p2').val() === true", ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{5}$/)" },
+        "state": {
+          ".write": "data.exists() && ((data.child('Phase').val() === 'waiting' && newData.child('Phase').val() === 'waiting' && data.child('RoundNumber').val() === 0 && newData.child('RoundNumber').val() === 1 && data.parent().child('players/p2').exists()) || (data.child('Phase').val() === 'waiting' && newData.child('Phase').val() === 'resolving' && data.child('RoundNumber').val() > 0 && newData.child('RoundNumber').val() === data.child('RoundNumber').val() && newData.child('P1_Action').val() === data.parent().child('round_' + data.child('RoundNumber').val() + '/p1/a').val() && newData.child('P2_Action').val() === data.parent().child('round_' + data.child('RoundNumber').val() + '/p2/a').val()) || (data.child('Phase').val() === 'resolving' && newData.child('Phase').val() === 'waiting' && newData.child('RoundNumber').val() === data.child('RoundNumber').val() + 1) || (data.child('Phase').val() === 'resolving' && newData.child('Phase').val() === 'finished' && newData.child('RoundNumber').val() === data.child('RoundNumber').val()) || (data.child('Phase').val() !== 'finished' && newData.child('Phase').val() === 'finished' && newData.child('Reason').val() === 'left' && ((newData.child('Winner').val() === 'p2' && (data.parent().child('left/p1').exists() || data.parent().child('seen/p1').val() < now - 60000)) || (newData.child('Winner').val() === 'p1' && data.parent().child('left/p2').exists()))))",
+          ".validate": "newData.hasChildren(['RoundNumber', 'P1_HP', 'P2_HP', 'Phase'])",
+          "RoundNumber": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30" },
+          "P1_HP": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 200" },
+          "P2_HP": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 200" },
+          "P1_Action": { ".validate": "newData.val() === '' || newData.val() === 'strike' || newData.val() === 'block' || newData.val() === 'special'" },
+          "P2_Action": { ".validate": "newData.val() === '' || newData.val() === 'strike' || newData.val() === 'block' || newData.val() === 'special'" },
+          "Phase": { ".validate": "newData.val() === 'waiting' || newData.val() === 'resolving' || newData.val() === 'finished'" },
+          "Winner": { ".validate": "newData.val() === '' || newData.val() === 'p1' || newData.val() === 'p2' || newData.val() === 'draw'" },
+          "Reason": { ".validate": "newData.isString() && newData.val().length < 8" },
+          "P1_Miss": { ".validate": "newData.isNumber()" },
+          "P2_Miss": { ".validate": "newData.isNumber()" },
+          "StartedAt": { ".validate": "newData.val() === now || newData.val() === data.val() || newData.val() === 0" },
+          "$other": { ".validate": false }
+        },
+        "$round": {
+          ".validate": "$round.matches(/^round_[0-9]+$/)",
+          "$p": {
+            ".write": "$round.matches(/^round_[0-9]+$/) && $p.matches(/^p[12]$/) && !data.exists() && data.parent().parent().child('state/Phase').val() === 'waiting' && $round === 'round_' + data.parent().parent().child('state/RoundNumber').val()",
+            ".validate": "newData.hasChildren(['a', 'auto'])",
+            "a": { ".validate": "newData.val() === 'strike' || newData.val() === 'block' || newData.val() === 'special'" },
+            "auto": { ".validate": "newData.val() === false || (newData.val() === true && now > newData.parent().parent().parent().child('state/StartedAt').val() + 18000)" },
+            "$other": { ".validate": false }
+          }
+        }
+      }
+    }
+  }
+}
